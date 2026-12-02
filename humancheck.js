@@ -180,7 +180,7 @@
     </div>
     <div class="hc-foot">
       <span>SyntaxHyperSoft-Milana AI Protect</span>
-      <img src="{{LOGO}}" alt="SyntexHyperSoft">
+      <img src="{{LOGO}}" alt="SyntaxHyperSoft">
     </div>
   </div>
   <div class="hc-bottom">SyntaxHyperSoft—A Technology-Driven Independent Software Development Studio</div>
