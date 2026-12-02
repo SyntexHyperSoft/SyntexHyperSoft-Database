@@ -179,11 +179,11 @@
       </div>
     </div>
     <div class="hc-foot">
-      <span>SyntexHyperSoft-Milana AI Protect</span>
+      <span>SyntaxHyperSoft-Milana AI Protect</span>
       <img src="{{LOGO}}" alt="SyntexHyperSoft">
     </div>
   </div>
-  <div class="hc-bottom">SyntexHyperSoft—A Technology-Driven Independent Software Development Studio</div>
+  <div class="hc-bottom">SyntaxHyperSoft—A Technology-Driven Independent Software Development Studio</div>
 </div>
 `;
 
