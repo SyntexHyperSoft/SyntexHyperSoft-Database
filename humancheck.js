@@ -11,6 +11,10 @@
   const SLOW_AFTER_MS = 5000;
   const MIN_PHASE_MS = 500;
   const SLOW_TEXT = 'Проверка идет дольше чем обычно? Проверьте интернет соединение и наличие стабильной работы VPN/Proxy/DNS сервера если используете и повторите попытку снова!';
+  const MISMATCH_TEXT = 'Отпечаток пальца не совпадает с тем, что был зарегистрирован. Повторите попытку.';
+  const DB_NAME = 'humancheck';
+  const DB_STORE = 'auth';
+  const DB_KEY = 'credential';
   const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const NOISE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")";
 
@@ -88,21 +92,37 @@
 @keyframes hcCore { 0%, 100% { transform: translate3d(0,0,0) scale(0.8); opacity: 0.7; } 50% { transform: translate3d(0,0,0) scale(1.15); opacity: 1; } }
 @keyframes hcRadar { to { transform: rotate(360deg); } }
 
-.hc-check { position: relative; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 14px; cursor: pointer; padding: 0;
-  display: flex; align-items: center; justify-content: center; transform: translate3d(0,0,30px);
+.hc-check { position: relative; width: 64px; height: 64px; flex: 0 0 64px; border-radius: 20px; cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center; transform: translate3d(0,0,30px); --p: 0;
   border: 1.5px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.07);
   box-shadow: 0 0 0 rgba(34,211,238,0); transition: border-color 0.25s, background 0.25s, box-shadow 0.25s, transform 0.25s; }
-.hc-check:hover { border-color: #22d3ee; box-shadow: 0 0 26px rgba(34,211,238,0.5); transform: translate3d(0,0,30px) scale(1.06); }
+.hc-check:hover { border-color: #22d3ee; box-shadow: 0 0 26px rgba(34,211,238,0.5); transform: translate3d(0,0,30px) scale(1.05); }
 .hc-check:active { transform: translate3d(0,0,30px) scale(0.94); }
 .hc-check:focus-visible { outline: 2px solid #67e8f9; outline-offset: 4px; }
 .hc-check:disabled { cursor: default; }
-.hc-check svg { width: 26px; height: 26px; stroke: #4ade80; stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 30; stroke-dashoffset: 30; opacity: 0; transform: translate3d(0,0,0) scale(0.3) rotate(-30deg);
-  transition: stroke-dashoffset 0.5s ease 0.1s, opacity 0.3s ease, transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
-  filter: drop-shadow(0 0 6px #4ade80); will-change: transform; }
+.hc-fp-svg { position: absolute; width: 36px; height: 36px; fill: none; stroke: #cfe8ff; stroke-width: 1.6; stroke-linecap: round;
+  filter: drop-shadow(0 0 4px #22d3ee); transition: opacity 0.3s ease; }
+.hc-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #22d3ee; stroke-width: 2.5;
+  stroke-dasharray: var(--p) 100; transform: rotate(-90deg); transition: stroke-dasharray 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), stroke 0.3s;
+  filter: drop-shadow(0 0 4px #22d3ee); }
+.hc-ok-svg { position: absolute; width: 32px; height: 32px; stroke: #4ade80; stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 30; stroke-dashoffset: 30; opacity: 0; transition: stroke-dashoffset 0.5s ease 0.1s, opacity 0.3s ease;
+  filter: drop-shadow(0 0 6px #4ade80); }
+.hc-check.scan .hc-fp-svg { animation: hcFpPulse 1s ease-in-out infinite; }
+.hc-check.scan .hc-ring-svg { --p: 8; animation: hcRingSpin 1.4s linear infinite; }
 .hc-check.on { border-color: #4ade80; background: rgba(74,222,128,0.16);
   box-shadow: 0 0 34px rgba(74,222,128,0.6), inset 0 0 16px rgba(74,222,128,0.4); }
-.hc-check.on svg { opacity: 1; stroke-dashoffset: 0; transform: translate3d(0,0,0) scale(1) rotate(0deg); }
+.hc-check.on .hc-fp-svg { opacity: 0; }
+.hc-check.on .hc-ring-svg { --p: 100; stroke: #4ade80; }
+.hc-check.on .hc-ok-svg { opacity: 1; stroke-dashoffset: 0; }
+.hc-check.err { border-color: #f87171; box-shadow: 0 0 30px rgba(248,113,113,0.55); animation: hcShake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.hc-check.err .hc-ring-svg { stroke: #f87171; --p: 100; }
+.hc-check.err .hc-fp-svg { stroke: #fecaca; filter: drop-shadow(0 0 4px #f87171); }
+
+.hc-err { margin-top: 12px; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; color: #fee2e2;
+  background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.45); overflow-wrap: anywhere; }
+.hc-err:not([hidden]) { animation: hcIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hc-err .hc-retry { border-color: rgba(248,113,113,0.6); }
 
 .hc-text { flex: 1; min-width: 0; transform: translate3d(0,0,18px); }
 .hc-label { font-size: 18px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; padding-bottom: 2px;
@@ -138,6 +158,9 @@
 @keyframes hcShimmer { to { background-position: -250% 0; } }
 @keyframes hcIn { from { opacity: 0; transform: translate3d(0,8px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
 @keyframes hcLogoIn { from { opacity: 0; transform: translate3d(0,0,0) scale(0.4) rotate(-200deg); filter: blur(10px); } to { opacity: 1; transform: translate3d(0,0,0); filter: none; } }
+@keyframes hcFpPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes hcRingSpin { to { transform: rotate(270deg); } }
+@keyframes hcShake { 0%, 100% { transform: translate3d(0,30px,0); } 20% { transform: translate3d(-8px,30px,0); } 40% { transform: translate3d(8px,30px,0); } 60% { transform: translate3d(-5px,30px,0); } 80% { transform: translate3d(5px,30px,0); } }
 @keyframes hcGlowPulse { 0%, 100% { opacity: 0.35; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.1); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -160,11 +183,17 @@
         <div class="hc-orb" id="hcOrb" aria-hidden="true">
           <span class="hc-radar"></span><span class="hc-ring r1"></span><span class="hc-ring r2"></span><span class="hc-ring r3"></span><span class="hc-core"></span>
         </div>
-        <button type="button" class="hc-check" id="hcCheck" role="checkbox" aria-checked="false" aria-label="Подтвердите, что вы человек" hidden disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        <button type="button" class="hc-check" id="hcCheck" aria-label="Приложите палец" hidden disabled>
+          <svg class="hc-fp-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 15 0"/><path d="M7 12a5 5 0 0 1 10 0"/><path d="M9.5 12a2.5 2.5 0 0 1 5 0"/><path d="M12 12v3.5"/><path d="M4.5 12v2.5a7.5 7.5 0 0 0 1.2 4"/><path d="M7 12v3a5 5 0 0 0 1 3"/><path d="M12 12v6.5a3.5 3.5 0 0 1-2.2 3.2"/></svg>
+          <svg class="hc-ring-svg" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" pathLength="100"/></svg>
+          <svg class="hc-ok-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
         </button>
         <div class="hc-text">
           <div class="hc-label" id="hcLabel">Проверяем браузер...</div>
+          <div class="hc-err" id="hcErr" hidden>
+            <div>{{ERR}}</div>
+            <button type="button" class="hc-retry" id="hcErrRetry">Повторить попытку</button>
+          </div>
           <div class="hc-slow" id="hcSlow" hidden>
             <div>{{SLOW}}</div>
             <button type="button" class="hc-retry" id="hcRetry">Повторить проверку</button>
@@ -182,7 +211,7 @@
 `;
 
   function buildHtml() {
-    return HTML.replace('{{LOGO}}', LOGO_URL).replace('{{SLOW}}', SLOW_TEXT).trim();
+    return HTML.replace('{{LOGO}}', LOGO_URL).replace('{{SLOW}}', SLOW_TEXT).replace('{{ERR}}', MISMATCH_TEXT).trim();
   }
 
   function mount() {
@@ -214,6 +243,65 @@
     return c;
   }
 
+  // ---------- IndexedDB: хранится только идентификатор регистрации (не отпечаток) ----------
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function idbGet() {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const q = db.transaction(DB_STORE).objectStore(DB_STORE).get(DB_KEY);
+      q.onsuccess = () => { db.close(); resolve(q.result || null); };
+      q.onerror = () => { db.close(); reject(q.error); };
+    });
+  }
+  async function idbPut(value) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(value, DB_KEY);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  // ---------- WebAuthn: отпечаток проверяет система, сайт видит только результат ----------
+  const toB64 = buf => { const b = new Uint8Array(buf); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
+  const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const randomChallenge = () => crypto.getRandomValues(new Uint8Array(32));
+
+  async function registerFingerprint() {
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: randomChallenge(),
+        rp: { name: 'SyntexHyperSoft', id: location.hostname },
+        user: { id: randomChallenge(), name: 'syntex-device', displayName: 'SyntexHyperSoft device' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+        attestation: 'none',
+        timeout: 60000
+      }
+    });
+    await idbPut({ id: toB64(cred.rawId), createdAt: Date.now() });
+  }
+
+  async function verifyFingerprint(credId) {
+    await navigator.credentials.get({
+      publicKey: {
+        challenge: randomChallenge(),
+        rpId: location.hostname,
+        allowCredentials: [{ type: 'public-key', id: fromB64(credId) }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+  }
+
   function run(done) {
     mount();
     const $ = id => document.getElementById(id);
@@ -225,6 +313,8 @@
     const slow = $('hcSlow');
     const retry = $('hcRetry');
     const logo = root.querySelector('.hc-foot img');
+    const errBox = $('hcErr');
+    const errRetry = $('hcErrRetry');
     const logoWrap = $('hcLogoWrap');
     const canvas = $('hcFx');
     const ctx = canvas.getContext('2d', { alpha: true });
@@ -381,8 +471,7 @@
       orb.hidden = false;
       cb.hidden = true;
       cb.disabled = true;
-      cb.classList.remove('on');
-      cb.setAttribute('aria-checked', 'false');
+      setBtn(null);
       label.textContent = text;
       setSlow(false);
 
@@ -394,37 +483,72 @@
       });
     }
 
-    function ask() {
+    function setBtn(mode) {
+      cb.classList.remove('scan', 'on', 'err');
+      if (mode) cb.classList.add(mode);
+    }
+
+    function showError(text) {
+      setBtn('err');
+      cb.disabled = false;
+      label.textContent = 'Проверка не пройдена';
+      errBox.querySelector('div').textContent = text;
+      errBox.hidden = false;
+    }
+
+    // Один шаг проверки: регистрация (первый раз на устройстве) или сверка отпечатка
+    async function ask() {
       const g = ++gen;
       setSlow(false);
+      errBox.hidden = true;
       orb.hidden = true;
       cb.hidden = false;
+      setBtn(null);
+      cb.disabled = true;
+
+      if (!window.PublicKeyCredential || !window.indexedDB || !window.isSecureContext) {
+        showError('Этот браузер не поддерживает проверку отпечатка. Откройте сайт в современном браузере по https.');
+        return;
+      }
+
+      let saved = null;
+      try { saved = await idbGet(); } catch (e) { saved = null; }
+      if (g !== gen) return;
+
       cb.disabled = false;
-      cb.classList.remove('on');
-      cb.setAttribute('aria-checked', 'false');
-      label.textContent = 'Подтвердите, что вы человек';
-      cb.onclick = () => {
-        if (g !== gen) return;
-        cb.onclick = null;
+      label.textContent = saved ? 'Приложите палец' : 'Зарегистрируйте отпечаток';
+      cb.onclick = async () => {
+        if (cb.dataset.busy) return;
+        cb.dataset.busy = '1';
         cb.disabled = true;
-        cb.classList.add('on');
-        cb.setAttribute('aria-checked', 'true');
-        card.classList.remove('hc-flash');
-        void card.offsetWidth; // перезапуск анимации вспышки
-        card.classList.add('hc-flash');
-        const r = cb.getBoundingClientRect();
-        burst(r.left + r.width / 2, r.top + r.height / 2, 60, ['#4ade80', '#22d3ee', '#ffffff']);
-        setTimeout(() => busy('Проверяем...', finish), 350);
+        setBtn('scan');
+        label.textContent = saved ? 'Сканирование...' : 'Регистрация отпечатка...';
+        try {
+          if (!saved) {
+            await registerFingerprint();
+            saved = await idbGet();
+          } else {
+            await verifyFingerprint(saved.id);
+          }
+          setBtn('on');
+          finish();
+        } catch (e) {
+          // NotAllowedError: отпечаток не совпал или проверку отменили
+          showError(saved ? MISMATCH_TEXT : 'Не удалось зарегистрировать отпечаток. Повторите попытку.');
+        } finally {
+          delete cb.dataset.busy;
+        }
       };
     }
+
+    errRetry.onclick = () => { ask(); };
 
     function finish() {
       const g = ++gen;
       orb.hidden = true;
       cb.hidden = false;
       cb.disabled = true;
-      cb.classList.add('on');
-      cb.setAttribute('aria-checked', 'true');
+      setBtn('on');
       label.textContent = 'Проверка пройдена';
       setSlow(false);
       card.classList.add('hc-done');
